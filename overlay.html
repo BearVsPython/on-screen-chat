@@ -131,6 +131,25 @@
         const row = document.createElement("div");
         row.className = "message";
 
+        if (message.type === "delete" || message.type === "delete_user") {
+          for (const row of chat.children) {
+            const matchesMessage =
+              message.type === "delete" &&
+              row.dataset.messageId === message.message_id;
+            const matchesUser =
+              message.type === "delete_user" &&
+              row.dataset.userId === message.user_id;
+
+            if (matchesMessage || matchesUser) {
+              row.classList.add("fade-out");
+              row.addEventListener("transitionend", (event) => {
+                if (event.propertyName === "opacity") row.remove();
+              });
+            }
+          }
+          return;
+        }
+
         if (message.broadcaster_icon) {
           const channelIcon = document.createElement("img");
           channelIcon.className = "channel-icon";
@@ -212,6 +231,9 @@
         
         
         username.style.color = userColor;
+
+        row.dataset.messageId = message.message_id;
+        row.dataset.userId = message.user_id;
 
         row.append(username, text);
         chat.append(row);

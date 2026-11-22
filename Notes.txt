@@ -1,0 +1,15 @@
+- add drop shadow of their color to the message
+- hightlighted messages
+- bit message effects
+- gigantify emote
+- Gifs do not format the message box properly
+- cheer messages should render the cheer animation/icon and amount instead of just 'Cheer1'
+- move all color and style logic to main.py instead of overlay.html
+
+#completed 
+- chat messages after they hit the top of the window they should fade out,disappear, and be removed from the DOM (additionally, the chat box should scale the amount of messages it can hold based on the height of the window)
+- Weird chat box width
+- Deleted messages should get deleted
+
+#needs testing
+- Check if there are new subscribers and update the subscriber list

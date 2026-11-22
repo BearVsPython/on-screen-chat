@@ -34,6 +34,8 @@ CHANNEL_ID = setting("TWITCH_CHANNEL_ID")
 BADGE_IMAGES: dict[tuple[str, str], str] = {}
 CHANNEL_ICONS: dict[str, str] = {}
 
+SUBSCRIBERS: dict[str, set[str]] = {}
+SUBSCRIBERS_LOADED: set[str] = set()
 
 async def serve_overlay(_: web.Request) -> web.FileResponse:
     return web.FileResponse(OVERLAY_FILE)
@@ -63,6 +65,33 @@ async def load_badges(bot: commands.AutoBot) -> None:
             key = (badge_set.set_id, version.id)
             BADGE_IMAGES[key] = version.image_url_2x
 
+async def load_subscribers(bot: commands.AutoBot) -> None:
+    users = await bot.fetch_users(ids=[CHANNEL_ID])
+    if not users:
+        return
+
+    broadcaster = users[0]
+
+    try:
+        result = await broadcaster.fetch_broadcaster_subscriptions()
+
+        subscribers: set[str] = set()
+        subscriber_names: list[str] = []
+
+        async for subscription in result.subscriptions:
+            subscribers.add(subscription.user.id)
+            subscriber_names.append(subscription.user.display_name)
+
+        SUBSCRIBERS[broadcaster.id] = subscribers
+        SUBSCRIBERS_LOADED.add(broadcaster.id)
+
+        print(f"Loaded {len(subscribers)} subscribers:")
+        for name in sorted(subscriber_names, key=str.lower):
+            print(f"- {name}")
+
+    except twitchio.HTTPException as exc:
+        LOGGER.warning("Could not load subscribers: %s", exc)
+
 async def broadcast_message(message: twitchio.ChatMessage) -> None:
     fragments = []
 
@@ -89,7 +118,14 @@ async def broadcast_message(message: twitchio.ChatMessage) -> None:
     ]
 
     broadcaster_icon = None
-    broadcaster = message.source_broadcaster
+    broadcaster = message.source_broadcaster or message.broadcaster
+
+    subscriber_ids = SUBSCRIBERS.get(broadcaster.id, set())
+
+    is_subscriber = (
+        message.chatter.id in subscriber_ids
+        or message.chatter.id == broadcaster.id
+    )
 
     if broadcaster is not None:
         broadcaster_icon = CHANNEL_ICONS.get(broadcaster.id)
@@ -106,7 +142,7 @@ async def broadcast_message(message: twitchio.ChatMessage) -> None:
         "fragments": fragments,
         "color": color.html if color is not None else None,
         "badges": badges,
-        "subscription": message.chatter.subscriber,
+        "subscription": is_subscriber, #message.chatter.subscriber,
         "moderator": message.chatter.moderator,
     }
 
@@ -156,10 +192,7 @@ async def main() -> None:
         LOGGER.info("OBS chat overlay available at http://%s:%s", OVERLAY_HOST, OVERLAY_PORT)
         async with ChatBot() as bot:
             await bot.login()
-
-            for user_id, token_data in bot._http._tokens.items():
-                validated = await bot._http.validate_token(token_data["token"])
-                print(user_id, validated.scopes)
+            await load_subscribers(bot)
             await load_badges(bot)
             await bot.start(
                 with_adapter=True,

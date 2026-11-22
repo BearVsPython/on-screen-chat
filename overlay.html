@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Twitch Chat Overlay</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      background: transparent;
+      font-family: Arial, sans-serif;
+    }
+
+    #chat {
+      position: absolute;
+      right: 24px;
+      bottom: 24px;
+      left: 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    .message {
+      max-width: 100%;
+      padding: 10px 14px;
+      overflow-wrap: anywhere;
+      color: #fff;
+      background: rgba(20, 20, 24, 0.75);
+      border-radius: 8px;
+      border: 2px solid #08080a;
+      font-size: 24px;
+      line-height: 1.3;
+      text-shadow: 0 1px 2px #000;
+      animation: appear 180ms ease-out;
+    }
+
+    .username {
+      color: #ffffff;
+      font-weight: 700;
+    }
+
+    .emote {
+      height: 32px;
+      margin: 0 2px;
+      vertical-align: middle;
+    }
+
+    .gif {
+      height: 256px;
+      margin: 0 2px;
+      vertical-align: middle;
+    }
+
+    .badges {
+      display: inline-flex;
+      align-items: center;
+      margin-right: 6px;
+      vertical-align: middle;
+    }
+
+    .badge {
+      width: 32px;
+      height: 32px;
+      margin-right: 2px;
+      object-fit: contain;
+    }
+
+    .channel-icon {
+      width: 32px;
+      height: 32px;
+      margin-right: 6px;
+      border-radius: 50%;
+      vertical-align: middle;
+      object-fit: cover;
+    }
+
+    @keyframes appear {
+      from {
+        opacity: 0;
+        transform: translateY(8px);
+      }
+
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+  </style>
+</head>
+<body>
+  <main id="chat" aria-live="polite"></main>
+  <script>
+    const chat = document.querySelector("#chat");
+
+    function connect() {
+      const protocol = location.protocol === "https:" ? "wss:" : "ws:";
+      const socket = new WebSocket(`${protocol}//${location.host}/ws`);
+
+      socket.addEventListener("message", (event) => {
+        const message = JSON.parse(event.data);
+        const row = document.createElement("div");
+        row.className = "message";
+
+        if (message.broadcaster_icon) {
+          const channelIcon = document.createElement("img");
+          channelIcon.className = "channel-icon";
+          channelIcon.src = message.broadcaster_icon;
+          row.append(channelIcon);
+        }
+
+        const badges = document.createElement("span");
+        badges.className = "badges";
+
+        for (const badge of message.badges || []) {
+          if (!badge.url) continue;
+
+          const image = document.createElement("img");
+          image.className = "badge";
+          image.src = badge.url;
+          image.alt = `${badge.set_id} badge`;
+          badges.append(image);
+        }
+
+        const username = document.createElement("span");
+        username.className = "username";
+        username.textContent = `${message.username}: `;
+        
+        row.append(badges, username);
+        
+        const text = document.createElement("span");
+
+        for (const fragment of message.fragments) {
+          if (fragment.type === "emote" && fragment.emote_id) {
+            const image = document.createElement("img");
+            image.className = "emote";
+            image.src =
+              `https://static-cdn.jtvnw.net/emoticons/v2/` +
+              `${fragment.emote_id}/default/dark/2.0`;
+            image.alt = fragment.text;
+            text.append(image);
+          } else if (fragment.type === "gif" && fragment.gif_url) {
+            const image = document.createElement("img");
+            image.className = "gif";
+            image.src = fragment.gif_url;
+            image.alt = fragment.text;
+            text.append(image);
+          } else {
+            text.append(document.createTextNode(fragment.text));
+          }
+        }
+
+        const palette = [
+          "#FF0000", "#FF7F00", "#FFFF00", "#00FF00", "#0000FF", "#4B0082",
+          "#8B00FF", "#FF69B4", "#00CED1", "#FFD700", "#ADFF2F", "#FF4500",
+          "#1E90FF", "#DA70D6", "#32CD32", "#FF1493", "#00FA9A", "#8A2BE2",
+          "#FF6347", "#40E0D0", "#FF8C00", "#7FFF00", "#FF00FF", "#00BFFF",
+          "#FF4500", "#00FF7F",
+        ];
+
+        const initial = message.username.trim()[0]?.toUpperCase();
+        const index = initial && initial >= "A" && initial <= "Z"
+          ? initial.charCodeAt(0) - 65
+          : -1;
+
+        const userColor = message.color || palette[index] || "#FFFFFF";
+        
+        //delete when subscription check is working
+        row.style.borderColor = userColor;
+
+        if (message.subscription === true) {
+          row.style.borderColor = userColor;
+        } else if (message.moderator === true) {
+          row.style.borderColor = "#00ad03";
+        }
+        
+        
+        username.style.color = userColor;
+
+        row.append(username, text);
+        chat.append(row);
+
+        while (chat.children.length > 30) {
+          chat.firstElementChild.remove();
+        }
+      });
+
+      socket.addEventListener("close", () => {
+        window.setTimeout(connect, 1000);
+      });
+    }
+
+    connect();
+  </script>
+</body>
+</html>

@@ -5,11 +5,15 @@
 - Gifs do not format the message box properly
 - cheer messages should render the cheer animation/icon and amount instead of just 'Cheer1'
 - move all color and style logic to main.py instead of overlay.html
+- watch streak messages
+- large messages get deleted before they should (maybe fade out then delete?)
+- messages fade after inactivity
+- customization
 
 #completed 
 - chat messages after they hit the top of the window they should fade out,disappear, and be removed from the DOM (additionally, the chat box should scale the amount of messages it can hold based on the height of the window)
 - Weird chat box width
 - Deleted messages should get deleted
+- Check if there are new subscribers and update the subscriber list
 
 #needs testing
-- Check if there are new subscribers and update the subscriber list

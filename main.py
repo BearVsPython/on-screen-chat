@@ -19,7 +19,6 @@ OVERLAY_PORT = 8000
 OVERLAY_FILE = Path(__file__).with_name("overlay.html")
 overlay_clients: set[web.WebSocketResponse] = set()
 
-
 def setting(name: str) -> str:
     value = os.getenv(name)
     if not value:
@@ -174,16 +173,18 @@ class ChatBot(commands.AutoBot):
             for badge in message.badges
         ]
     
-        broadcaster_icon = None
-        broadcaster = message.source_broadcaster or message.broadcaster
+        broadcaster = message.broadcaster
     
-        subscriber_ids = SUBSCRIBERS.get(broadcaster.id, set())
+        subscriber_ids = SUBSCRIBERS.get(message.broadcaster.id, set())
     
         is_subscriber = (
             message.chatter.id in subscriber_ids
             or message.chatter.id == broadcaster.id
         )
-    
+
+        broadcaster_icon = None
+        broadcaster = message.source_broadcaster
+
         if broadcaster is not None:
             broadcaster_icon = CHANNEL_ICONS.get(broadcaster.id)
     
